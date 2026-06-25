@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emotional Calm System - Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- TensorFlow & Face-API -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.7.4/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/posenet@2.2.2/dist/posenet.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.0/dist/chart.min.js"></script>
+    
+    <!-- Typography & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', 'Poppins', sans-serif;
+            background: radial-gradient(circle at 80% 10%, rgba(99, 102, 241, 0.12), transparent 50%),
+                        radial-gradient(circle at 10% 90%, rgba(168, 85, 247, 0.12), transparent 50%),
+                        #080b11;
+            color: #f1f5f9;
+            overflow: hidden;
+        }
+        
+        /* Mirror mode for camera */
+        video {
+            transform: scaleX(-1);
+            -webkit-transform: scaleX(-1);
+        }
+        
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        /* Glassmorphism Card Style */
+        .glass-card {
+            background: rgba(17, 24, 39, 0.55);
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.4);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .glass-card:hover {
+            border-color: rgba(99, 102, 241, 0.2);
+            box-shadow: 0 12px 40px 0 rgba(99, 102, 241, 0.08);
+        }
+
+        /* Dynamic Breathing Glow for Emotion Circle */
+        @keyframes pulse-glow {
+            0%, 100% { 
+                box-shadow: 0 0 15px 2px var(--glow-color, rgba(99, 102, 241, 0.25));
+                border-color: var(--glow-color, rgba(99, 102, 241, 0.4));
+            }
+            50% { 
+                box-shadow: 0 0 30px 6px var(--glow-color, rgba(99, 102, 241, 0.45));
+                border-color: var(--glow-color-bright, rgba(99, 102, 241, 0.7));
+            }
+        }
+        .emotion-glow-ring {
+            animation: pulse-glow 3.5s infinite ease-in-out;
+            transition: border-color 0.5s ease, box-shadow 0.5s ease;
+        }
+
+        /* Camera Scanner Scanning Line Effect */
+        @keyframes scan-line {
+            0% { top: 0%; opacity: 0.1; }
+            50% { opacity: 0.8; }
+            100% { top: 100%; opacity: 0.1; }
+        }
+        .scan-bar {
+            content: '';
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #6366f1, #a855f7, #6366f1, transparent);
+            animation: scan-line 4s infinite linear;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* Scrollbars styling */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.2);
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(99, 102, 241, 0.35);
+            border-radius: 9999px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: rgba(99, 102, 241, 0.6);
+        }
+
+        /* Posture Alert Slide In Animation */
+        #posture-alert {
+            transform: translateX(calc(100% + 2rem));
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            visibility: hidden;
+        }
+        #posture-alert.show {
+            transform: translateX(0);
+            visibility: visible;
+        }
+
+        /* General micro-interactions */
+        .interactive-btn {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .interactive-btn:hover {
+            transform: translateY(-2px);
+        }
+        .interactive-btn:active {
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body class="flex justify-center items-center min-h-screen p-4 md:p-6 h-full">
+
+    <!-- Primary Desktop Application Shell -->
+    <div class="desktop-container w-full max-w-7xl h-[92vh] max-h-[880px] bg-[#0c101b]/90 backdrop-blur-xl rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.6)] flex flex-col overflow-hidden border border-white/5">
+        
+        <!-- Premium Navigation Header -->
+        <header class="flex justify-between items-center px-6 py-4 bg-[#0e1324]/80 border-b border-white/5 backdrop-blur-md">
+            <div class="greeting flex items-center">
+                <div class="relative flex items-center justify-center mr-4">
+                    <div class="absolute inset-0 bg-indigo-500/20 rounded-full blur-sm"></div>
+                    <span class="material-icons-outlined text-4xl text-indigo-400 relative z-10">account_circle</span>
+                    <span class="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 rounded-full border-2 border-[#0e1324] z-20"></span>
+                </div>
+                <div>
+                    <h1 class="text-sm font-medium text-slate-400 leading-tight">Welcome back,</h1>
+                    <p class="text-base font-bold text-white tracking-wide">Nilesh</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4">
+                <div class="flex items-center space-x-2 bg-indigo-950/40 border border-indigo-500/20 rounded-full py-1.5 px-3.5">
+                    <span class="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>
+                    <span class="text-xs font-semibold text-indigo-300 tracking-wider uppercase">System Active</span>
+                </div>
+                <!-- Stop App Power Button -->
+                <button id="exit-app-btn" class="interactive-btn flex items-center space-x-1.5 bg-rose-950/40 border border-rose-500/20 hover:bg-rose-900/40 hover:border-rose-500/40 rounded-full py-1.5 px-3.5 text-xs font-semibold text-rose-300 tracking-wider uppercase transition cursor-pointer shadow-md shadow-rose-950/20">
+                    <span class="material-icons-outlined text-sm">power_settings_new</span>
+                    <span>Stop App</span>
+                </button>
+                <button class="material-icons-outlined text-2xl text-slate-400 hover:text-white transition cursor-pointer">menu</button>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Viewport -->
+        <main class="flex-grow p-6 overflow-y-auto custom-scrollbar bg-slate-950/20">
+            
+            <!-- Modern Quote Banner -->
+            <div class="quote-card mb-6 p-4 rounded-xl border border-indigo-500/10 bg-indigo-950/20 backdrop-blur-md flex items-center justify-center space-x-3 text-center">
+                <span class="material-icons-outlined text-indigo-400 text-xl animate-spin" style="animation-duration: 8s;">auto_awesome</span>
+                <p id="quote-text" class="italic text-sm font-medium text-indigo-200 transition-all duration-500 opacity-90">"Your emotions make you human"</p>
+                <span class="material-icons-outlined text-indigo-400 text-xl animate-pulse">auto_awesome</span>
+            </div>
+
+            <!-- Dashboard Grid Layout -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                
+                <!-- Left Hand Controls: Live Camera & Tool Pods -->
+                <div class="flex flex-col gap-6">
+                    
+                    <!-- Webcam Feed Console -->
+                    <div class="card glass-card rounded-xl p-6 relative overflow-hidden">
+                        <div class="flex justify-between items-center mb-4">
+                            <h2 class="text-base font-semibold text-slate-200 tracking-wide">Live Emotion Console</h2>
+                            <span id="camera-status" class="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center">
+                                <span class="w-1.5 h-1.5 rounded-full bg-slate-500 mr-1.5"></span>Standby
+                            </span>
+                        </div>
+                        
+                        <!-- Video Display Mount -->
+                        <div id="loadingContainer" class="text-center py-12 flex flex-col items-center justify-center border border-dashed border-slate-800 rounded-lg bg-slate-950/30">
+                            <div class="mb-4 relative">
+                                <div class="w-12 h-12 rounded-full border-2 border-indigo-500/25 border-t-indigo-500 animate-spin"></div>
+                                <span class="material-icons-outlined absolute inset-0 flex items-center justify-center text-indigo-400 text-lg">psychology</span>
+                            </div>
+                            <p id="loadingStatus" class="text-sm text-indigo-300 font-medium mb-4">Loading biometric intelligence models...</p>
+                            <button id="startButton" class="hidden interactive-btn bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold py-2.5 px-6 rounded-lg shadow-lg shadow-indigo-600/25 text-sm tracking-wider uppercase transition" disabled>
+                                Start Console
+                            </button>
+                        </div>
+                        
+                        <div id="videoContainer" class="hidden relative w-full aspect-[4/3] rounded-lg overflow-hidden border border-white/10 bg-slate-950 shadow-inner">
+                            <div class="scan-bar"></div>
+                            <div class="absolute top-3 left-3 bg-red-500/80 text-[10px] text-white font-bold py-0.5 px-2 rounded-full tracking-widest uppercase z-20 flex items-center shadow-md animate-pulse">
+                                <span class="w-1.5 h-1.5 bg-white rounded-full mr-1"></span>Biometric Feed
+                            </div>
+                            <video id="video" class="w-full h-full object-cover" autoplay muted playsinline></video>
+                            <canvas id="canvas" class="w-full h-full object-cover"></canvas>
+                        </div>
+                    </div>
+                    
+                    <!-- Healing Action Pods -->
+                    <div class="card glass-card rounded-xl p-6">
+                        <h2 class="text-base font-semibold text-slate-200 tracking-wide mb-5">Mood Calming Elements</h2>
+                        <div class="grid grid-cols-3 gap-4 text-center">
+                            
+                            <div id="music-tool" class="tool cursor-pointer group">
+                                <div class="tool-icon-wrapper w-16 h-16 mx-auto bg-slate-900 border border-white/5 rounded-2xl flex justify-center items-center mb-2.5 interactive-btn group-hover:border-indigo-500/35">
+                                    <span class="material-icons-outlined text-2xl text-indigo-400 group-hover:text-white transition">music_note</span>
+                                </div>
+                                <p class="text-xs font-semibold text-slate-400 group-hover:text-slate-200 transition tracking-wide">Music Therapy</p>
+                            </div>
+                            
+                            <div id="talk-tool" class="tool cursor-pointer group">
+                                <div class="tool-icon-wrapper w-16 h-16 mx-auto bg-slate-900 border border-white/5 rounded-2xl flex justify-center items-center mb-2.5 interactive-btn group-hover:border-indigo-500/35">
+                                    <span class="material-icons-outlined text-2xl text-indigo-400 group-hover:text-white transition">record_voice_over</span>
+                                </div>
+                                <p class="text-xs font-semibold text-slate-400 group-hover:text-slate-200 transition tracking-wide">AI Talk</p>
+                            </div>
+                            
+                            <div id="self-care-tool" class="tool cursor-pointer group">
+                                <div class="tool-icon-wrapper w-16 h-16 mx-auto bg-slate-900 border border-white/5 rounded-2xl flex justify-center items-center mb-2.5 interactive-btn group-hover:border-indigo-500/35">
+                                    <span class="material-icons-outlined text-2xl text-indigo-400 group-hover:text-white transition">self_improvement</span>
+                                </div>
+                                <p class="text-xs font-semibold text-slate-400 group-hover:text-slate-200 transition tracking-wide">Self Care</p>
+                            </div>
+                            
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Hand Controls: Metrics, Analytics & Insights -->
+                <div class="flex flex-col gap-6">
+                    
+                    <!-- Current Biometric State Widget -->
+                    <div id="emotion-card" class="card glass-card rounded-xl p-6 flex flex-col items-center justify-center text-center relative overflow-hidden min-h-[220px]" style="--glow-color: rgba(99, 102, 241, 0.25); --glow-color-bright: rgba(99, 102, 241, 0.65);">
+                        <h2 class="text-xs font-bold text-indigo-400 tracking-widest uppercase mb-4 z-10">Biometric State</h2>
+                        <div id="emotion-stats-live" class="z-10 flex flex-col items-center">
+                            <div class="w-28 h-28 rounded-full emotion-glow-ring border-4 flex items-center justify-center p-1 bg-slate-950/60 shadow-lg">
+                                <img id="current-emotion-photo" class="w-full h-full rounded-full object-cover grayscale-[20%] border border-white/10" src="assets/neutral.png" alt="Detected Emotion">
+                            </div>
+                            <p id="current-emotion-text" class="text-2xl font-extrabold text-white tracking-wider mt-4">Neutral</p>
+                            <p class="text-xs text-slate-400 font-medium mt-1 tracking-wide">Live emotion detection telemetry active</p>
+                        </div>
+                    </div>
+
+                    <!-- Emotion Trend Analytics Chart -->
+                    <div class="card glass-card rounded-xl p-6">
+                        <h2 class="text-base font-semibold text-slate-200 tracking-wide mb-4">Chronological Distribution</h2>
+                        <div style="height: 190px; position: relative;">
+                            <canvas id="emotionChartCanvas"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- AI Insights Display -->
+                    <div class="insights-card flex items-center bg-indigo-950/20 border border-indigo-500/10 p-5 rounded-xl backdrop-blur-md">
+                        <div class="relative flex-shrink-0 mr-4">
+                            <div class="absolute inset-0 bg-indigo-500/20 rounded-full blur-sm animate-pulse"></div>
+                            <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQbG6B1cVBJAnWkzRHWUhzMpTEs7slgcock3A&s" alt="Compassionate Care" class="w-20 h-20 rounded-full object-cover relative border border-indigo-500/20 shadow-md">
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-bold text-indigo-300 tracking-wide flex items-center">
+                                <span class="material-icons-outlined text-lg mr-1.5 text-indigo-400">psychology</span>
+                                Cognitive Healing Insight
+                            </h3>
+                            <p id="insight-text" class="text-xs text-slate-300 font-medium leading-relaxed mt-1.5">You must be at one with your emotions, because the body always follows the mind.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Professional Consultation Services Section -->
+            <section class="mt-8">
+                <div class="flex flex-col items-center mb-5">
+                    <h2 class="text-base font-semibold text-slate-200 tracking-wide">Expert Support Network</h2>
+                    <p class="text-xs text-slate-500 tracking-wide mt-0.5">Licensed clinical therapists available for guidance</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    
+                    <div class="therapist-card glass-card flex items-center p-4 rounded-xl border border-white/5 interactive-btn">
+                        <div class="relative mr-4 flex-shrink-0">
+                            <img src="https://media.istockphoto.com/id/1326420590/photo/portrait-of-happy-black-male-psychologist-looking-at-camera-and-taking-notes-during-therapy.jpg?s=612x612&w=0&k=20&c=sQIUcX108sC9tH4CG9Vh4RYjthJ5bJpUFfdcGcdKiM4=" alt="Dr. Rudra Dikosta" class="w-14 h-14 rounded-full object-cover border border-white/10">
+                            <span class="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 border-2 border-[#0f1422] rounded-full"></span>
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-bold text-slate-200">Dr. Rudra Dikosta</h4>
+                            <p class="text-xs font-semibold text-indigo-400 tracking-wider uppercase mt-0.5">Emotional Healing</p>
+                            <p class="text-[11px] text-slate-400 mt-1 leading-normal">Clinical specialist in emotional stability and CBT interventions.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="therapist-card glass-card flex items-center p-4 rounded-xl border border-white/5 interactive-btn">
+                        <div class="relative mr-4 flex-shrink-0">
+                            <img src="https://www.shutterstock.com/image-photo/video-call-participant-profile-picture-600nw-2507393655.jpg" alt="Dr. Smriti Narayan" class="w-14 h-14 rounded-full object-cover border border-white/10">
+                            <span class="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 border-2 border-[#0f1422] rounded-full"></span>
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-bold text-slate-200">Dr. Smriti Narayan</h4>
+                            <p class="text-xs font-semibold text-indigo-400 tracking-wider uppercase mt-0.5">Mindfulness Recovery</p>
+                            <p class="text-[11px] text-slate-400 mt-1 leading-normal">Expert in breakup healing, grief counseling, and mindfulness.</p>
+                        </div>
+                    </div>
+                    
+                </div>
+            </section>
+        </main>
+
+        <!-- Navigation Dock/Footer -->
+        <footer class="flex justify-center items-center py-4 bg-[#0e1324]/80 border-t border-white/5 backdrop-blur-md">
+            <button id="chat-button" class="chat-button interactive-btn flex items-center py-2.5 px-8 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-sm font-semibold rounded-full shadow-lg shadow-indigo-600/20 transition cursor-pointer tracking-wider uppercase">
+                <span class="material-icons-outlined text-lg mr-2">chat_bubble_outline</span>
+                Empathetic Assistant
+            </button>
+        </footer>
+    </div>
+    
+    <!-- Glassmorphic Modals and Overlays -->
+    
+    <!-- Chat Modal UI -->
+    <div id="chat-overlay" class="fixed inset-0 bg-slate-950/70 z-40 hidden backdrop-blur-sm transition-opacity duration-300"></div>
+    <div id="chat-modal" class="fixed bottom-6 right-6 w-full max-w-sm h-[560px] glass-card rounded-2xl shadow-2xl z-50 flex flex-col hidden overflow-hidden border border-white/10">
+        <div class="flex justify-between items-center p-4 bg-gradient-to-r from-indigo-950 to-slate-950 border-b border-white/5 text-white">
+            <div class="flex items-center">
+                <span class="material-icons-outlined text-indigo-400 text-2xl mr-2.5">forum</span>
+                <div>
+                    <h3 class="font-bold text-sm tracking-wide">Empathetic Companion</h3>
+                    <p class="text-[10px] text-slate-400 font-medium">Equipped with emotional intelligence</p>
+                </div>
+            </div>
+            <button id="close-chat-btn" class="material-icons-outlined text-slate-400 hover:text-white transition cursor-pointer">close</button>
+        </div>
+        <div id="chat-messages" class="flex-grow p-4 overflow-y-auto custom-scrollbar space-y-3.5 bg-slate-950/40"></div>
+        
+        <!-- Modern Typing Bubble Indicator -->
+        <div id="bot-typing" class="px-4 py-2.5 flex items-center space-x-2 text-slate-400 hidden bg-slate-950/30">
+            <div class="flex space-x-1 items-center">
+                <div class="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-bounce" style="animation-delay: 0ms;"></div>
+                <div class="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-bounce" style="animation-delay: 150ms;"></div>
+                <div class="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-bounce" style="animation-delay: 300ms;"></div>
+            </div>
+            <span class="text-xs italic font-medium">Companion is analyzing...</span>
+        </div>
+        
+        <div class="p-3 bg-[#0c101b]/95 border-t border-white/5 flex items-center">
+            <input type="text" id="chat-input" placeholder="Express your feelings..." class="flex-grow bg-slate-950 border border-white/5 rounded-xl px-4 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/20 placeholder-slate-500 mr-2">
+            <button id="send-chat-btn" class="bg-indigo-600 text-white p-2 rounded-xl hover:bg-indigo-500 shadow-md shadow-indigo-600/15 interactive-btn cursor-pointer flex items-center justify-center">
+                <span class="material-icons-outlined text-lg">send</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Healing Tools Modal UI -->
+    <div id="tools-overlay" class="fixed inset-0 bg-slate-950/70 z-40 hidden backdrop-blur-sm transition-opacity duration-300"></div>
+    <div id="tools-modal" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg glass-card rounded-2xl shadow-2xl z-50 flex flex-col hidden overflow-hidden border border-white/10">
+        <div class="flex justify-between items-center p-4 bg-gradient-to-r from-indigo-950 to-slate-950 border-b border-white/5 text-white">
+            <div class="flex items-center">
+                <span class="material-icons-outlined text-indigo-400 text-2xl mr-2.5">spa</span>
+                <h3 id="tools-title" class="font-bold text-sm tracking-wide">Gentle Tool Pod</h3>
+            </div>
+            <button id="close-tools-btn" class="material-icons-outlined text-slate-400 hover:text-white transition cursor-pointer">close</button>
+        </div>
+        <div id="tools-content" class="p-6 overflow-y-auto custom-scrollbar max-h-[55vh] text-slate-300 space-y-4 bg-slate-950/20"></div>
+    </div>
+    
+    <!-- Biometric Posture Alert Widget -->
+    <div id="posture-alert" class="fixed bottom-6 right-6 glass-card border border-rose-500/25 bg-rose-950/45 shadow-rose-950/15 backdrop-blur-md rounded-xl p-4 flex items-center z-[100] max-w-sm">
+        <div class="w-8 h-8 rounded-full bg-rose-500/20 flex items-center justify-center mr-3 animate-pulse">
+            <span class="material-icons-outlined text-rose-400 text-lg">warning</span>
+        </div>
+        <div>
+            <h4 class="font-bold text-sm text-rose-300 tracking-wide">Biometric Alert</h4>
+            <p class="text-xs text-rose-200 mt-0.5 leading-normal">Slouched posture detected. Align your head and shoulders.</p>
+        </div>
+    </div>
+
+    <!-- Frontend Telemetry Script -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            console.log('DOM fully loaded. Attaching listeners...');
+
+            // --- 1. DOM Elements ---
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+            const startButton = document.getElementById('startButton');
+            const loadingStatus = document.getElementById('loadingStatus');
+            const loadingContainer = document.getElementById('loadingContainer');
+            const videoContainer = document.getElementById('videoContainer');
+            const currentEmotionText = document.getElementById('current-emotion-text');
+            const currentEmotionPhoto = document.getElementById('current-emotion-photo');
+            const cameraStatus = document.getElementById('camera-status');
+            const exitAppBtn = document.getElementById('exit-app-btn');
+            
+            const chartCtx = document.getElementById('emotionChartCanvas').getContext('2d');
+            
+            // Chat elements
+            const chatButton = document.getElementById('chat-button');
+            const chatOverlay = document.getElementById('chat-overlay');
+            const chatModal = document.getElementById('chat-modal');
+            const closeChatBtn = document.getElementById('close-chat-btn');
+            const chatMessages = document.getElementById('chat-messages');
+            const chatInput = document.getElementById('chat-input');
+            const sendChatBtn = document.getElementById('send-chat-btn');
+            const botTyping = document.getElementById('bot-typing');
+
+            // Tool elements
+            const musicTool = document.getElementById('music-tool');
+            const talkTool = document.getElementById('talk-tool');
+            const selfCareTool = document.getElementById('self-care-tool');
+            const toolsOverlay = document.getElementById('tools-overlay');
+            const toolsModal = document.getElementById('tools-modal');
+            const closeToolsBtn = document.getElementById('close-tools-btn');
+            const toolsTitle = document.getElementById('tools-title');
+            const toolsContent = document.getElementById('tools-content');
+            
+            const insightText = document.getElementById('insight-text');
+            const postureAlert = document.getElementById('posture-alert');
+
+            // --- 2. Quote Rotation System ---
+            const quotes = [
+                "Your emotions make you human.",
+                "Peace comes from within. Do not seek it without.",
+                "Every emotion is a message, not a mistake.",
+                "Awareness is the first step in healing.",
+                "The body always follows the mind.",
+                "Allow yourself to feel, to heal, to grow.",
+                "Deep breathing is your anchor in the storm."
+            ];
+            let quoteIndex = 0;
+            const quoteTextElement = document.getElementById('quote-text');
+            if (quoteTextElement) {
+                setInterval(() => {
+                    quoteTextElement.style.opacity = 0;
+                    setTimeout(() => {
+                        quoteIndex = (quoteIndex + 1) % quotes.length;
+                        quoteTextElement.textContent = `"${quotes[quoteIndex]}"`;
+                        quoteTextElement.style.opacity = 1;
+                    }, 500);
+                }, 9000);
+            }
+
+            // --- 3. Model & Config ---
+            const MODEL_URL = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@0.22.2/weights';
+            const faceApiOptions = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4 });
+            // --- Smoothed Biometric Temporal Smoothing Buffer ---
+            let expressionHistoryBuffer = [];
+            const EXPRESSION_BUFFER_SIZE = 8; // Smooths fluctuations over ~1.6 seconds at 5 fps
+            let isVideoRunning = false;
+            let detectionInterval;
+            
+            let emotionChart;
+            const emotionLabels = ['Happy', 'Sad', 'Angry', 'Neutral', 'Stressed', 'Surprised', 'Fearful'];
+            let emotionTrendData = { Happy: 0, Sad: 0, Angry: 0, Neutral: 0, Stressed: 0, Surprised: 0, Fearful: 0, Disgusted: 0 };
+            let totalSamples = 0;
+            let currentStableEmotion = "Neutral"; 
+
+            // Posture variables
+            let poseModel = null;
+            let postureInterval = null;
+            let badPostureTimer = null;
+            let badPostureCount = 0;
+            const BAD_POSTURE_THRESHOLD = 2; // consecutive detections to trigger alert
+            const POSTURE_CHECK_INTERVAL = 2000; // ms (check every 2 seconds)
+            const SLOUCH_THRESHOLD_PX = 30; // pixels (how far nose can be below shoulders)
+
+            // --- 4. Core Functions (Face Detection & Biometrics) ---
+            
+            async function loadModels() {
+                try {
+                    loadingStatus.textContent = "Calibrating face mesh intelligence...";
+                    const facePromise = Promise.all([
+                        faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
+                        faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+                        faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL)
+                    ]);
+                    
+                    loadingStatus.textContent = "Loading postural alignment engine...";
+                    const posePromise = posenet.load({
+                        architecture: 'MobileNetV1',
+                        outputStride: 16,
+                        inputResolution: { width: 320, height: 240 },
+                        multiplier: 0.75
+                    });
+
+                    // Wait for both to finish in parallel
+                    const [faceModelsLoaded, loadedPoseModel] = await Promise.all([facePromise, posePromise]);
+                    
+                    poseModel = loadedPoseModel;
+                    console.log("All AI models loaded (Face and PoseNet).");
+
+                    loadingStatus.textContent = "System calibration complete.";
+                    startButton.disabled = false;
+                    startButton.classList.remove('hidden');
+                    loadingStatus.classList.add('hidden');
+                } catch (error) {
+                    console.error("Error loading models:", error);
+                    loadingStatus.textContent = "System initialization error. Please reload.";
+                    loadingStatus.classList.replace('text-indigo-300', 'text-rose-500');
+                }
+            }
+            
+            async function startWebcam() {
+                if (isVideoRunning) return;
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 720, height: 560 }, audio: false });
+                    video.srcObject = stream;
+                    video.addEventListener('loadedmetadata', () => {
+                        canvas.width = video.videoWidth; 
+                        canvas.height = video.videoHeight;
+                        const ctx = canvas.getContext('2d');
+                        ctx.translate(canvas.width, 0); 
+                        ctx.scale(-1, 1);
+                        isVideoRunning = true;
+                        
+                        if (cameraStatus) {
+                            cameraStatus.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span>Biometric Scan On`;
+                            cameraStatus.classList.replace('text-slate-400', 'text-emerald-400');
+                        }
+                        
+                        // Start emotion detection loop
+                        detectionInterval = setInterval(detectEmotions, 200);
+                        
+                        // Start posture detection loop
+                        console.log("Starting posture detection loop.");
+                        postureInterval = setInterval(detectPosture, POSTURE_CHECK_INTERVAL);
+                    });
+                } catch (err) { 
+                    console.error("Error starting webcam:", err); 
+                    alert("Could not access webcam device."); 
+                }
+            }
+            
+            async function detectEmotions() {
+                if (!isVideoRunning) return;
+                try {
+                    if (!faceapi.nets.ssdMobilenetv1.isLoaded) return;
+                    const detection = await faceapi.detectSingleFace(video, faceApiOptions).withFaceLandmarks().withFaceExpressions();
+                    const ctx = canvas.getContext('2d');
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    
+                    if (detection) {
+                        // 1. Calculate distance-normalized stress detection for this frame
+                        const stressedScore = isStressed(detection.landmarks, detection.expressions) ? 1.0 : 0.0;
+                        
+                        // 2. Map face-api probabilities into our smoothed tracker (with a sensitivity boost for Fearful)
+                        const frameExpressions = {
+                            Happy: detection.expressions.happy || 0,
+                            Sad: detection.expressions.sad || 0,
+                            Angry: detection.expressions.angry || 0,
+                            Neutral: detection.expressions.neutral || 0,
+                            Surprised: detection.expressions.surprised || 0,
+                            Fearful: Math.min(1.0, (detection.expressions.fearful || 0) * 1.8),
+                            Disgusted: detection.expressions.disgusted || 0,
+                            Stressed: stressedScore
+                        };
+                        
+                        // 3. Append to history buffer
+                        expressionHistoryBuffer.push(frameExpressions);
+                        if (expressionHistoryBuffer.length > EXPRESSION_BUFFER_SIZE) {
+                            expressionHistoryBuffer.shift();
+                        }
+                        
+                        // 4. Compute sliding average scores over temporal buffer
+                        const averages = { Happy: 0, Sad: 0, Angry: 0, Neutral: 0, Stressed: 0, Surprised: 0, Fearful: 0, Disgusted: 0 };
+                        expressionHistoryBuffer.forEach(frame => {
+                            for (const emotion in averages) {
+                                averages[emotion] += frame[emotion] || 0;
+                            }
+                        });
+                        for (const emotion in averages) {
+                            averages[emotion] /= expressionHistoryBuffer.length;
+                        }
+                        
+                        // 5. Determine dominant smoothed emotion
+                        let dominantEmotion = "Neutral";
+                        let maxActiveScore = 0;
+                        let activeEmotion = null;
+                        
+                        // Active emotion threshold (must be at least this confident to trigger)
+                        const ACTIVE_EMOTION_THRESHOLD = 0.30; 
+                        
+                        // Check active emotions
+                        const activeEmotionsList = ['Happy', 'Sad', 'Angry', 'Stressed', 'Surprised', 'Fearful', 'Disgusted'];
+                        
+                        activeEmotionsList.forEach(emotion => {
+                            let score = averages[emotion] || 0;
+                            
+                            // Primary emotions take precedence over the synthetic "Stressed" state.
+                            if (emotion === 'Stressed') {
+                                // If a primary negative emotion is already active, suppress the Stressed state
+                                const primaryNegativeDominant = (averages.Sad > 0.28) || (averages.Angry > 0.28) || (averages.Fearful > 0.28);
+                                if (primaryNegativeDominant) {
+                                    score = 0;
+                                } else {
+                                    // Otherwise, evaluate Stressed normally if it is consistently active
+                                    score = averages.Stressed > 0.4 ? averages.Stressed * 0.90 : 0;
+                                }
+                            }
+                            
+                            if (score > maxActiveScore) {
+                                maxActiveScore = score;
+                                activeEmotion = emotion;
+                            }
+                        });
+                        
+                        // If the strongest active emotion is confident enough, select it.
+                        // Otherwise, fallback to Neutral!
+                        if (activeEmotion && maxActiveScore >= ACTIVE_EMOTION_THRESHOLD) {
+                            // Also check if Neutral is actually much stronger than this active emotion
+                            if (averages.Neutral > maxActiveScore * 1.2) {
+                                dominantEmotion = "Neutral";
+                            } else {
+                                dominantEmotion = activeEmotion;
+                            }
+                        } else {
+                            dominantEmotion = "Neutral";
+                        }
+                        
+                        // Commit stable transitions and update the view layer
+                        if (dominantEmotion !== currentStableEmotion) {
+                            currentStableEmotion = dominantEmotion;
+                            updateDashboard(dominantEmotion);
+                            
+                            if (window.electron && typeof window.electron.saveEmotionData === 'function') {
+                                console.log(`Saving new stable emotion: ${dominantEmotion}`);
+                                window.electron.saveEmotionData(dominantEmotion);
+                            }
+                        }
+
+                    } else {
+                        // Reset temporal buffer when face tracking is lost
+                        expressionHistoryBuffer = [];
+                        if (currentStableEmotion !== "Neutral") {
+                            currentStableEmotion = "Neutral";
+                            updateDashboard("Neutral");
+
+                            if (window.electron && typeof window.electron.saveEmotionData === 'function') {
+                                console.log(`Saving new stable emotion: Neutral`);
+                                window.electron.saveEmotionData("Neutral");
+                            }
+                        }
+                    }
+                } catch (error) { 
+                    console.error("Error in face detection:", error); 
+                }
+            }
+
+            function isStressed(landmarks, expressions) {
+                try {
+                    const leftEyebrow = landmarks.getLeftEyeBrow();
+                    const rightEyebrow = landmarks.getRightEyeBrow();
+                    const nose = landmarks.getNose();
+                    
+                    // Inner points of eyebrows
+                    const leftEyebrowInner = leftEyebrow[4];
+                    const rightEyebrowInner = rightEyebrow[0];
+                    const noseBridge = nose[0];
+                    
+                    // Eyepoints for absolute scale normalization
+                    const leftEye = landmarks.getLeftEye();
+                    const rightEye = landmarks.getRightEye();
+                    const leftEyeCenter = {
+                        x: leftEye.reduce((sum, p) => sum + p.x, 0) / 6,
+                        y: leftEye.reduce((sum, p) => sum + p.y, 0) / 6
+                    };
+                    const rightEyeCenter = {
+                        x: rightEye.reduce((sum, p) => sum + p.x, 0) / 6,
+                        y: rightEye.reduce((sum, p) => sum + p.y, 0) / 6
+                    };
+                    const eyeDistance = Math.hypot(rightEyeCenter.x - leftEyeCenter.x, rightEyeCenter.y - leftEyeCenter.y);
+                    if (eyeDistance === 0) return false;
+                    
+                    // Compute absolute facial dimensions
+                    const eyebrowCenterY = (leftEyebrowInner.y + rightEyebrowInner.y) / 2;
+                    const verticalDist = eyebrowCenterY - noseBridge.y;
+                    const horizontalDist = rightEyebrowInner.x - leftEyebrowInner.x;
+                    
+                    // Normalize values by eye distance (makes the algorithm distance-invariant)
+                    const normVerticalDist = verticalDist / eyeDistance;
+                    const normHorizontalDist = horizontalDist / eyeDistance;
+                    
+                    // Furrowed brow parameters (narrow horizontal gap, depressed vertical gap)
+                    const normVerticalThreshold = 0.22;
+                    const normHorizontalThreshold = 0.68;
+                    
+                    const isAgitated = expressions.angry > 0.15 || expressions.fearful > 0.15 || expressions.sad > 0.15 || expressions.disgusted > 0.15;
+                    const isFurrowed = normHorizontalDist < normHorizontalThreshold && normVerticalDist < normVerticalThreshold;
+                    
+                    // A neutral face is by definition not stressed.
+                    if (expressions.neutral > 0.55) {
+                        return false;
+                    }
+                    
+                    return isFurrowed && isAgitated;
+                } catch (error) { 
+                    return false; 
+                }
+            }
+            
+            function updateColorOverlay(emotion) {
+                let color = '#000000', opacity = 0;
+                switch (emotion) {
+                    case 'Angry':
+                    case 'Stressed':
+                        color = '#FFC0CB'; // Pink overlay
+                        opacity = 0.45;
+                        break;
+                    case 'Fearful':
+                    case 'Disgusted':
+                        color = '#4299E1'; // Blue overlay
+                        opacity = 0.45;
+                        break;
+                    case 'Sad':
+                        color = '#F6AD55'; // Orange overlay
+                        opacity = 0.45;
+                        break;
+                    case 'Surprised':
+                        color = '#48BB78'; // Green overlay
+                        opacity = 0.45;
+                        break;
+                    case 'Happy':
+                        color = '#FCD34D'; // Yellow overlay
+                        opacity = 0.20;
+                        break;
+                    case 'Neutral':
+                    default:
+                        color = '#000000';
+                        opacity = 0;
+                        break;
+                }
+                if (window.electron && typeof window.electron.setOverlayColor === 'function') {
+                    window.electron.setOverlayColor(color, opacity);
+                }
+            }
+
+            // --- 5. Dashboard Update Functions ---
+            
+            function createEmotionChart() {
+                emotionChart = new Chart(chartCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: emotionLabels,
+                        datasets: [{
+                            label: 'Emotion %',
+                            data: [0, 0, 0, 0, 0, 0, 0],
+                            backgroundColor: [
+                                'rgba(252, 211, 77, 0.75)',  // Happy (Yellow)
+                                'rgba(246, 173, 85, 0.75)',  // Sad (Orange)
+                                'rgba(248, 113, 113, 0.75)', // Angry (Red)
+                                'rgba(129, 140, 248, 0.75)', // Neutral (Indigo)
+                                'rgba(244, 114, 182, 0.75)', // Stressed (Pink)
+                                'rgba(52, 211, 153, 0.75)',  // Surprised (Green)
+                                'rgba(96, 165, 250, 0.75)'   // Fearful (Blue)
+                            ],
+                            borderColor: 'rgba(255, 255, 255, 0.08)',
+                            borderWidth: 1,
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y', 
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                max: 100, 
+                                grid: { color: 'rgba(255,255,255,0.03)' },
+                                ticks: { color: '#94a3b8', font: { family: 'Plus Jakarta Sans', size: 10 } }
+                            },
+                            y: {
+                                grid: { display: false },
+                                ticks: { color: '#94a3b8', font: { family: 'Plus Jakarta Sans', size: 10 } }
+                            }
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: { enabled: true }
+                        }
+                    }
+                });
+            }
+
+            function updateInsight(emotion) {
+                let newInsight = "";
+                switch (emotion) {
+                    case 'Happy':
+                        newInsight = "Joy is a sign of biological alignment. Embrace this feeling and notice what is causing it.";
+                        break;
+                    case 'Sad':
+                        newInsight = "It is completely fine to feel sad. Your feelings are valid. This is a moment to be extra compassionate to yourself.";
+                        break;
+                    case 'Angry':
+                        newInsight = "Anger often points to something we value. Acknowledge it, and let us find a quiet, calm way to process it.";
+                        break;
+                    case 'Stressed':
+                        newInsight = "You are feeling overwhelmed. Remember to pause. One deep breath can act as a powerful anchor.";
+                        break;
+                    case 'Fearful':
+                        newInsight = "This feeling is just a signal. You are safe in this present moment. Focus on slow, intentional breathing.";
+                        break;
+                    default:
+                        newInsight = "You must be at one with your emotions, because the body always follows the mind.";
+                }
+                if (insightText) {
+                    insightText.textContent = newInsight;
+                }
+            }
+
+            function updateDashboard(emotion) {
+                currentEmotionText.textContent = emotion;
+                currentEmotionPhoto.src = getEmojiForEmotion(emotion);
+
+                // Dynamically update biometric glow custom property
+                const emotionCard = document.getElementById('emotion-card');
+                if (emotionCard) {
+                    let glowColor = 'rgba(99, 102, 241, 0.25)';
+                    let glowColorBright = 'rgba(99, 102, 241, 0.65)';
+                    switch (emotion) {
+                        case 'Happy':
+                            glowColor = 'rgba(252, 211, 77, 0.3)';
+                            glowColorBright = 'rgba(252, 211, 77, 0.7)';
+                            break;
+                        case 'Sad':
+                            glowColor = 'rgba(246, 173, 85, 0.3)';
+                            glowColorBright = 'rgba(246, 173, 85, 0.7)';
+                            break;
+                        case 'Angry':
+                            glowColor = 'rgba(248, 113, 113, 0.35)';
+                            glowColorBright = 'rgba(248, 113, 113, 0.75)';
+                            break;
+                        case 'Stressed':
+                            glowColor = 'rgba(244, 114, 182, 0.35)';
+                            glowColorBright = 'rgba(244, 114, 182, 0.75)';
+                            break;
+                        case 'Fearful':
+                            glowColor = 'rgba(96, 165, 250, 0.35)';
+                            glowColorBright = 'rgba(96, 165, 250, 0.75)';
+                            break;
+                        case 'Surprised':
+                            glowColor = 'rgba(52, 211, 153, 0.3)';
+                            glowColorBright = 'rgba(52, 211, 153, 0.7)';
+                            break;
+                        default:
+                            glowColor = 'rgba(99, 102, 241, 0.25)';
+                            glowColorBright = 'rgba(99, 102, 241, 0.65)';
+                    }
+                    emotionCard.style.setProperty('--glow-color', glowColor);
+                    emotionCard.style.setProperty('--glow-color-bright', glowColorBright);
+                }
+
+                updateTrendData(emotion); 
+                updateColorOverlay(emotion);
+                updateInsight(emotion);
+            }
+            
+            function getEmojiForEmotion(emotion) {
+                switch (emotion) {
+                    case 'Happy': return 'assets/joy.jpg'; 
+                    case 'Sad': return 'assets/sad.jpg';
+                    case 'Angry': return 'assets/angry.jpg'; 
+                    case 'Stressed': return 'assets/stressed.jpg';
+                    case 'Fearful': return 'assets/fear.jpg'; 
+                    case 'Disgusted': return 'assets/disgust.jpg';
+                    case 'Surprised': return 'assets/surprise.jpg'; 
+                    default: return 'assets/neutral.png';
+                }
+            }
+            
+            function updateTrendData(emotion) {
+                if (emotion in emotionTrendData) emotionTrendData[emotion]++;
+                else emotionTrendData[emotion] = 1;
+                totalSamples++;
+
+                const chartData = [];
+                for (const label of emotionLabels) {
+                    const count = emotionTrendData[label] || 0;
+                    const percentage = totalSamples === 0 ? 0 : ((count / totalSamples) * 100);
+                    chartData.push(percentage);
+                }
+
+                if (emotionChart) {
+                    emotionChart.data.datasets[0].data = chartData;
+                    emotionChart.update('none'); 
+                }
+            }
+
+            // --- 6. Posture Detection ---
+            
+            async function detectPosture() {
+                if (!poseModel || !isVideoRunning || !video.srcObject) {
+                    return;
+                }
+                
+                try {
+                    const pose = await poseModel.estimateSinglePose(video, {
+                        flipHorizontal: false
+                    });
+                    
+                    if (pose) {
+                        checkPosture(pose);
+                    }
+                } catch (error) {
+                    console.error("Error in posture detection:", error);
+                }
+            }
+
+            function checkPosture(pose) {
+                const keypoints = pose.keypoints.reduce((acc, keypoint) => {
+                    acc[keypoint.part] = keypoint;
+                    return acc;
+                }, {});
+
+                const nose = keypoints['nose'];
+                const leftShoulder = keypoints['leftShoulder'];
+                const rightShoulder = keypoints['rightShoulder'];
+
+                if (!nose || !leftShoulder || !rightShoulder) {
+                    return;
+                }
+
+                if (nose.score < 0.4 || leftShoulder.score < 0.4 || rightShoulder.score < 0.4) {
+                    return; 
+                }
+
+                const shoulderMidY = (leftShoulder.position.y + rightShoulder.position.y) / 2;
+
+                if (nose.position.y > shoulderMidY + SLOUCH_THRESHOLD_PX) {
+                    badPostureCount++;
+                    console.log("Bad posture detected (slouching count):", badPostureCount);
+                } else {
+                    badPostureCount = 0;
+                    showPostureAlert(false);
+                }
+
+                if (badPostureCount >= BAD_POSTURE_THRESHOLD) {
+                    showPostureAlert(true);
+                }
+            }
+
+            function showPostureAlert(show) {
+                if (!postureAlert) return;
+                
+                if (badPostureTimer) {
+                    clearTimeout(badPostureTimer);
+                    badPostureTimer = null;
+                }
+
+                if (show) {
+                    postureAlert.classList.add('show');
+                    badPostureTimer = setTimeout(() => {
+                        showPostureAlert(false);
+                        badPostureCount = 0;
+                    }, 5000);
+                } else {
+                    postureAlert.classList.remove('show');
+                }
+            }
+
+            // --- 7. Chat Functions ---
+            function openChat() {
+                console.log('openChat function called.');
+                if (!chatOverlay || !chatModal) {
+                    console.error("Chat overlay or modal element is missing.");
+                    return;
+                }
+                chatOverlay.classList.remove('hidden');
+                chatModal.classList.remove('hidden');
+                chatMessages.innerHTML = '';
+                const openingLine = getEmotionOpeningLine(currentStableEmotion);
+                addBotMessage(openingLine);
+            }
+            
+            function closeChat() {
+                chatOverlay.classList.add('hidden');
+                chatModal.classList.add('hidden');
+            }
+            
+            function getEmotionOpeningLine(emotion) {
+                switch (emotion) {
+                    case 'Happy': return "It is great to see you are feeling happy today. What is bringing you joy?";
+                    case 'Sad': return "I notice you might be feeling sad. I am here to listen if you would like to talk about it.";
+                    case 'Angry': return "It seems like you might be feeling angry. Sometimes expressing it helps. What is on your mind?";
+                    case 'Stressed': return "You seem to be carrying stress. Remember to take a deep breath. What has been going on?";
+                    case 'Fearful': return "I sense you might be feeling anxious or fearful. I am here. What are you thinking about?";
+                    case 'Surprised': return "You look surprised. Did something unexpected happen?";
+                    default: return "Hello. I am your emotional companion. How can I support you today?";
+                }
+            }
+            
+            async function sendMessage() {
+                const messageText = chatInput.value.trim();
+                if (messageText === "") return;
+                
+                addUserMessage(messageText);
+                chatInput.value = "";
+                
+                await getBotResponse(messageText);
+            }
+            
+            function addUserMessage(message) {
+                const messageEl = document.createElement('div');
+                messageEl.className = "flex justify-end";
+                messageEl.innerHTML = `<div class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-4 py-2.5 rounded-2xl rounded-tr-sm shadow-md max-w-[80%] break-words text-sm font-medium">${message}</div>`;
+                chatMessages.appendChild(messageEl);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+            
+            function addBotMessage(message) {
+                const messageEl = document.createElement('div');
+                messageEl.className = "flex justify-start";
+                messageEl.innerHTML = `<div class="bg-slate-900 border border-white/5 text-slate-200 px-4 py-2.5 rounded-2xl rounded-tl-sm shadow-md max-w-[80%] break-words text-sm font-medium leading-relaxed">${message}</div>`;
+                chatMessages.appendChild(messageEl);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+            
+            async function getBotResponse(userMessage) {
+                botTyping.classList.remove('hidden');
+                
+                const history = [];
+                const messages = chatMessages.querySelectorAll('.flex');
+                messages.forEach(msgEl => {
+                    const isUser = msgEl.classList.contains('justify-end');
+                    const text = msgEl.querySelector('div').textContent;
+                    history.push({
+                        role: isUser ? "user" : "model",
+                        parts: [{ text: text }]
+                    });
+                });
+                history.pop(); 
+
+                try {
+                    const botReply = await window.electron.sendChatToAI(history, userMessage, currentStableEmotion);
+                    botTyping.classList.add('hidden');
+                    addBotMessage(botReply);
+                } catch (error) {
+                    console.error("Error getting AI response:", error);
+                    botTyping.classList.add('hidden');
+                    addBotMessage("I am having difficulty connecting to my brain right now. Please try again.");
+                }
+            }
+
+            // --- 8. Tool Modal Functions ---
+            function openToolsModal(toolType) {
+                updateToolsContent(toolType, currentStableEmotion);
+                toolsOverlay.classList.remove('hidden');
+                toolsModal.classList.remove('hidden');
+            }
+
+            function closeToolsModal() {
+                toolsOverlay.classList.add('hidden');
+                toolsModal.classList.add('hidden');
+            }
+
+            function updateToolsContent(tool, emotion) {
+                let title = '';
+                let htmlContent = '';
+
+                if (tool === 'Music') {
+                    title = 'Audio Therapy Pod';
+                    
+                    switch (emotion) {
+                        case 'Sad':
+                        case 'Stressed':
+                        case 'Fearful':
+                            htmlContent = `
+                                <p class="mb-4 text-sm leading-relaxed">You seem to be feeling ${emotion.toLowerCase()}. Here is a calming acoustic playlist calibrated to soothe your nervous system.</p>
+                                <button class="w-full py-3 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl font-bold hover:opacity-90 shadow-lg shadow-emerald-950/25 transition interactive-btn uppercase tracking-wider text-xs">Play Calming Session</button>
+                            `;
+                            break;
+                        case 'Angry':
+                            htmlContent = `
+                                <p class="mb-4 text-sm leading-relaxed">You seem to be experiencing frustration. Here is an ambient soundscape engineered to help restore equilibrium.</p>
+                                <button class="w-full py-3 px-4 bg-gradient-to-r from-indigo-600 to-cyan-600 text-white rounded-xl font-bold hover:opacity-90 shadow-lg shadow-indigo-950/25 transition interactive-btn uppercase tracking-wider text-xs">Play Equilibrium Ambient</button>
+                            `;
+                            break;
+                        case 'Happy':
+                            htmlContent = `
+                                <p class="mb-4 text-sm leading-relaxed">It is wonderful that you are feeling happy. Here is an upbeat, high-vibrational selection to complement your state.</p>
+                                <button class="w-full py-3 px-4 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-xl font-bold hover:opacity-90 shadow-lg shadow-amber-950/25 transition interactive-btn uppercase tracking-wider text-xs">Play Upbeat Session</button>
+                            `;
+                            break;
+                        default:
+                            htmlContent = `
+                                <p class="mb-4 text-sm leading-relaxed">Here is a general focus audio selection suitable for working, meditating, or resetting.</p>
+                                <button class="w-full py-3 px-4 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl font-bold hover:opacity-90 shadow-lg shadow-indigo-950/25 transition interactive-btn uppercase tracking-wider text-xs">Play Focus Session</button>
+                            `;
+                    }
+                } 
+                else if (tool === 'Self Care') {
+                    title = 'Self Care Protocol';
+                    
+                    switch (emotion) {
+                        case 'Angry':
+                        case 'Stressed':
+                            htmlContent = `
+                                <h4 class="font-bold text-sm text-indigo-300 tracking-wide uppercase">Vagus Nerve Breathing (4-7-8)</h4>
+                                <p class="mt-2 mb-4 text-xs leading-relaxed text-slate-300">Stress triggers shallow chest breathing. Let us reset with deep diaphragmatic cycles:</p>
+                                <ul class="list-decimal list-inside space-y-2.5 text-xs text-slate-300">
+                                    <li>Inhale quietly through the nose for <strong class="text-indigo-400">4 seconds</strong>.</li>
+                                    <li>Retain the breath for a count of <strong class="text-indigo-400">7 seconds</strong>.</li>
+                                    <li>Exhale completely through pursed lips, producing a soft sigh for <strong class="text-indigo-400">8 seconds</strong>.</li>
+                                    <li>Repeat this cycle 4 times.</li>
+                                </ul>
+                            `;
+                            break;
+                        case 'Sad':
+                        case 'Fearful':
+                            htmlContent = `
+                                <h4 class="font-bold text-sm text-indigo-300 tracking-wide uppercase">Somatic Grounding Protocol (5-4-3-2-1)</h4>
+                                <p class="mt-2 mb-4 text-xs leading-relaxed text-slate-300">When anxiety or sadness causes dissociation, ground yourself in the physical environment:</p>
+                                <ul class="list-disc list-inside space-y-2 text-xs text-slate-300">
+                                    <li><strong class="text-indigo-400">5:</strong> Acknowledge five visual details in your surroundings.</li>
+                                    <li><strong class="text-indigo-400">4:</strong> Feel four distinct textures (clothing, surface, wind).</li>
+                                    <li><strong class="text-indigo-400">3:</strong> Listen to three distinct audio frequencies.</li>
+                                    <li><strong class="text-indigo-400">2:</strong> Detect two distinct scent profiles.</li>
+                                    <li><strong class="text-indigo-400">1:</strong> Identify one taste sensation in your mouth.</li>
+                                </ul>
+                            `;
+                            break;
+                        case 'Happy':
+                            htmlContent = `
+                                <h4 class="font-bold text-sm text-indigo-300 tracking-wide uppercase">Neuro-Association Journaling</h4>
+                                <p class="mt-2 mb-4 text-xs leading-relaxed text-slate-300">Documenting joy reinforces neural pathways associated with wellbeing. Reflect on:</p>
+                                <ul class="list-disc list-inside space-y-2 text-xs text-slate-300">
+                                    <li>Three specific parameters you are grateful for right now.</li>
+                                    <li>One individual whose presence enhances your life.</li>
+                                    <li>One small goal you look forward to completing.</li>
+                                </ul>
+                            `;
+                            break;
+                        default:
+                            htmlContent = `
+                                <h4 class="font-bold text-sm text-indigo-300 tracking-wide uppercase">Daily Affirmation Protocol</h4>
+                                <p class="mt-2 text-lg font-bold text-indigo-200 italic leading-relaxed">"I accept my emotions as transient weather patterns, knowing my core awareness remains calm and unaffected."</p>
+                                <p class="mt-4 text-xs text-slate-400 leading-relaxed">Take a moment to close your eyes, repeat this statement internally, and relax your brow and jaw.</p>
+                            `;
+                    }
+                }
+                
+                if (toolsTitle) toolsTitle.textContent = title;
+                if (toolsContent) toolsContent.innerHTML = htmlContent;
+            }
+
+            // --- 9. Event Listeners ---
+            
+            if (chatButton) {
+                chatButton.addEventListener('click', openChat);
+            }
+            if (closeChatBtn) {
+                closeChatBtn.addEventListener('click', closeChat);
+            }
+            if (chatOverlay) {
+                chatOverlay.addEventListener('click', closeChat);
+            }
+            if (sendChatBtn) {
+                sendChatBtn.addEventListener('click', sendMessage);
+            }
+            if (chatInput) {
+                chatInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        sendMessage();
+                    }
+                });
+            }
+
+            // System trigger
+            if (startButton) {
+                startButton.addEventListener('click', () => {
+                    loadingContainer.classList.add('hidden');
+                    videoContainer.classList.remove('hidden');
+                    startWebcam();
+                });
+            }
+
+            // Exit App button trigger
+            if (exitAppBtn) {
+                exitAppBtn.addEventListener('click', () => {
+                    console.log('Stop App button clicked! Exiting...');
+                    if (window.electron && typeof window.electron.exitApp === 'function') {
+                        window.electron.exitApp();
+                    }
+                });
+            }
+
+            // Interactive Calm Elements
+            if (musicTool) {
+                musicTool.addEventListener('click', () => openToolsModal('Music'));
+            }
+            if (talkTool) {
+                talkTool.addEventListener('click', openChat);
+            }
+            if (selfCareTool) {
+                selfCareTool.addEventListener('click', () => openToolsModal('Self Care'));
+            }
+            if (closeToolsBtn) {
+                closeToolsBtn.addEventListener('click', closeToolsModal);
+            }
+            if (toolsOverlay) {
+                toolsOverlay.addEventListener('click', closeToolsModal);
+            }
+
+            // --- 10. Initial Load ---
+            loadModels();
+            createEmotionChart(); 
+        
+        }); 
+    </script>
+</body>
+</html>

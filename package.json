@@ -1,0 +1,20 @@
+{
+  "name": "emotional-calm-system",
+  "version": "1.0.0",
+  "description": "Desktop app for emotion-based screen color therapy.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "keywords": [],
+  "author": "Your Name",
+  "license": "ISC",
+  "devDependencies": {
+    "electron": "^28.0.0"
+  },
+  "dependencies": {
+    "@google/genai": "^1.29.0",
+    "dotenv": "^17.2.3",
+    "mongoose": "^8.19.4"
+  }
+}
